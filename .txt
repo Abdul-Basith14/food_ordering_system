@@ -1,0 +1,7 @@
+abasithrayan_db_user
+
+tsmiKiTwVSj2ei0u
+
+
+
+mongodb+srv://<db_username>:<db_password>@cluster0.n34r1aa.mongodb.net/

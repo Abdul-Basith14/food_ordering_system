@@ -1,0 +1,43 @@
+{
+	"version": "2.0.0",
+	"tasks": [
+		{
+			"label": "Test order controller",
+			"type": "shell",
+			"command": "npm",
+			"args": [
+				"--prefix",
+				"food-ordering-system\\backend",
+				"test"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Build checkout frontend",
+			"type": "shell",
+			"command": "npm",
+			"args": [
+				"--prefix",
+				"food-ordering-system\\frontend",
+				"run",
+				"build"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Lint checkout frontend",
+			"type": "shell",
+			"command": "npm",
+			"args": [
+				"--prefix",
+				"food-ordering-system\\frontend",
+				"run",
+				"lint"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		}
+	]
+}

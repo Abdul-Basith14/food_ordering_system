@@ -1,0 +1,507 @@
+FOOD ORDERING SYSTEM
+Project Presentation Notes
+========================================
+
+1. PROJECT OVERVIEW
+-------------------
+
+Food Ordering System is a web application for browsing a restaurant menu,
+adding available foods to a shopping cart, submitting delivery details, and
+placing and reviewing orders.
+
+The project uses the MERN stack:
+
+- MongoDB Atlas: stores food menu documents and placed order documents.
+- Express.js: defines REST API routes and HTTP middleware.
+- React: renders the interactive single-page application.
+- Node.js: runs the Express backend and its asynchronous JavaScript code.
+- Mongoose: defines MongoDB schemas, validates data, and runs database queries.
+- React Router DOM: maps browser URLs to React pages without full-page reloads.
+
+The project follows an MVC-style backend organization:
+
+- Models describe stored data.
+- Controllers implement request validation and application logic.
+- Routes map HTTP methods and paths to controller functions.
+
+2. MAIN PROJECT STRUCTURE
+-------------------------
+
+food-ordering-system/
+  backend/
+    config/db.js
+    controllers/
+      foodController.js
+      orderController.js
+    models/
+      Food.js
+      Order.js
+    routes/
+      foodRoutes.js
+      orderRoutes.js
+    server.js
+    test/
+      orderController.test.js
+  frontend/
+    src/
+      components/
+        FoodCard.jsx
+        Navbar.jsx
+      context/
+        CartContext.jsx
+        cartContext.js
+      pages/
+        Menu.jsx
+        Cart.jsx
+        Checkout.jsx
+        OrderSuccess.jsx
+        Orders.jsx
+        OrderDetails.jsx
+      services/api.js
+      App.jsx
+      main.jsx
+      App.css
+      index.css
+
+3. HOW THE MERN PARTS WORK TOGETHER
+-----------------------------------
+
+Typical menu request:
+
+1. A visitor opens the React Menu page in the browser.
+2. Menu calls getFoods() in frontend/src/services/api.js using fetch().
+3. The browser sends GET /api/foods as an HTTP request.
+4. Express receives it and selects the Food router mounted at /api/foods.
+5. foodRoutes.js maps GET / to getFoods in foodController.js.
+6. The controller uses the Mongoose Food model to query MongoDB Atlas.
+7. Express returns JSON containing success information and the food documents.
+8. React stores the result in component state and renders available foods.
+
+Order creation follows the reverse direction:
+
+1. Checkout sends customer fields plus food IDs and quantities to Express.
+2. orderController validates the request and looks up current Food documents.
+3. The backend calculates prices, subtotals, and the total amount.
+4. Mongoose validates and saves the Order document.
+5. Express returns the created order and its MongoDB-generated _id.
+6. React clears the cart only after that successful response and shows the
+   confirmation page.
+
+4. MONGODB DATABASE AND COLLECTIONS
+-----------------------------------
+
+The backend connects to MongoDB Atlas with Mongoose. The connection string is
+read from the backend environment variable MONGO_URI. The database name comes
+from the configured connection string; it is not hard-coded in the model
+files. Do not put the connection string or its password in a presentation,
+source file, or public repository.
+
+Application collections:
+
+A. foods
+   Created by the Mongoose model named "Food" using Mongoose's default
+   collection naming.
+
+   Fields:
+   - _id: MongoDB ObjectId generated for each document.
+   - name: required trimmed String.
+   - description: optional trimmed String.
+   - price: required Number; must be zero or greater.
+   - category: required trimmed String.
+   - image: optional trimmed String, generally a URL/path.
+   - isAvailable: Boolean, defaults to true.
+   - createdAt: Date, defaults to the current time.
+
+B. orders
+   Created by the Mongoose model named "Order" using Mongoose's default
+   collection naming.
+
+   Fields:
+   - _id: MongoDB ObjectId generated for each order.
+   - customerName: required trimmed String, at least 2 characters.
+   - email: required, trimmed, lowercased, and checked for basic email format.
+   - phone: required; allowed punctuation is checked and the number must have
+     between 7 and 15 digits.
+   - address: required trimmed String, at least 5 characters.
+   - items: a non-empty array of embedded item records.
+   - totalAmount: required Number, zero or greater.
+   - status: String; defaults to "Placed".
+   - createdAt: Date, defaults to the current time.
+
+   Each embedded order item contains:
+   - foodId: required ObjectId referencing the Food model.
+   - name: required trimmed String copied into the order.
+   - price: required Number, zero or greater, copied at order time.
+   - quantity: required positive whole Number.
+   - subtotal: required Number, zero or greater.
+
+   Order items are embedded subdocuments inside an orders document. They do
+   not have their own collection. Saving item name and price as a snapshot
+   means the order can still show what was ordered if the menu entry later
+   changes or is removed. foodId keeps a reference to the original menu item.
+
+There are no User, Cart, Payment, or Delivery collections in this project.
+The shopping cart is held in React state and persisted in the browser's
+localStorage under the key "foodie-cart". It is not stored in MongoDB.
+
+Mongoose creates the standard _id field automatically. No custom indexes,
+database transactions, or MongoDB aggregation pipelines are defined by the
+current application code.
+
+5. BACKEND SERVER AND EXPRESS CONCEPTS
+--------------------------------------
+
+backend/server.js:
+- Loads environment variables with dotenv.
+- Enables CORS with the cors middleware.
+- Parses JSON request bodies with express.json().
+- Connects to MongoDB before starting the HTTP listener.
+- Uses PORT from the environment, defaulting to 5000.
+- Mounts /api/foods and /api/orders.
+- Provides GET / as a simple server-running check.
+
+backend/config/db.js:
+- Reads MONGO_URI from the environment.
+- Connects through mongoose.connect().
+- Stops the process with a visible error if the database connection fails.
+
+Express concepts used:
+- Middleware: CORS and JSON body parsing.
+- Routers: foodRoutes.js and orderRoutes.js keep endpoint definitions modular.
+- Controllers: contain endpoint logic instead of mixing it into server.js.
+- REST: resources are addressed through /api/foods and /api/orders.
+- JSON: request and response data is exchanged as JSON.
+- HTTP status codes distinguish success, invalid input, missing resources,
+  and server/database failures.
+- Async/await and try/catch handle database operations and failures.
+
+The current CORS configuration allows cross-origin requests generally, which
+is convenient for local frontend development. A deployed production system
+should restrict allowed origins to the actual frontend domain.
+
+6. FOOD REST API
+----------------
+
+Base URL:
+  http://localhost:5000/api/foods
+
+Router/controller/model chain:
+  foodRoutes.js -> foodController.js -> Food.js -> foods collection
+
+GET /api/foods
+- Purpose: retrieve the menu.
+- Request body: none.
+- Success: HTTP 200; JSON includes success, count, and data array.
+- Failure: HTTP 500 with a general failure message.
+- The frontend filters the results to foods where isAvailable is true.
+
+GET /api/foods/:id
+- Purpose: retrieve one food by MongoDB ObjectId.
+- Request body: none.
+- Success: HTTP 200 with the food document in data.
+- Invalid ID: HTTP 400.
+- Valid ID with no matching food: HTTP 404.
+- Unexpected server/database error: HTTP 500.
+
+POST /api/foods
+- Purpose: add a menu item.
+- Headers: Content-Type: application/json.
+- Required body fields: name, price, category.
+- Optional body fields: description, image, isAvailable.
+- Success: HTTP 201 with the saved food document in data.
+- Missing/invalid fields: HTTP 400.
+- Unexpected server/database error: HTTP 500.
+
+Example request body:
+{
+  "name": "Veg Burger",
+  "description": "Fresh vegetable burger",
+  "price": 120,
+  "category": "Burgers",
+  "image": "https://example.com/burger.jpg"
+}
+
+DELETE /api/foods/:id
+- Purpose: delete a food item by MongoDB ObjectId.
+- Request body: none.
+- Success: HTTP 200, confirmation message, and deleted document in data.
+- Invalid ID: HTTP 400.
+- No matching food: HTTP 404.
+- Unexpected server/database error: HTTP 500.
+
+The current Food API supports listing, reading one, creating, and deleting.
+It does not currently define a food update endpoint.
+
+7. ORDER REST API
+-----------------
+
+Base URL:
+  http://localhost:5000/api/orders
+
+Router/controller/model chain:
+  orderRoutes.js -> orderController.js -> Order.js -> orders collection
+
+POST /api/orders
+- Purpose: validate and create an order.
+- Headers: Content-Type: application/json.
+- Request body includes customerName, email, phone, address, and a non-empty
+  items array. Each requested item needs foodId and quantity.
+- The frontend does not determine the trusted final price. The backend looks
+  up each currently available Food document and calculates the amount.
+- Duplicate food IDs are combined by quantity.
+- Each item subtotal is current database price multiplied by quantity.
+- totalAmount is calculated by adding item subtotals.
+- Success: HTTP 201 with the created order in data.
+- Invalid customer fields, food IDs, quantities, or unavailable food:
+  HTTP 400.
+- Unexpected server/database error: HTTP 500.
+
+Example request shape (replace placeholders with actual data when testing):
+{
+  "customerName": "CUSTOMER_NAME",
+  "email": "CUSTOMER_EMAIL",
+  "phone": "CUSTOMER_PHONE",
+  "address": "CUSTOMER_DELIVERY_ADDRESS",
+  "items": [
+    {
+      "foodId": "REAL_FOOD_OBJECT_ID_FROM_GET_FOODS",
+      "quantity": 2
+    }
+  ]
+}
+
+GET /api/orders
+- Purpose: retrieve all placed orders.
+- Request body: none.
+- Sort order: newest first, by createdAt descending.
+- Success: HTTP 200 with success, count, and data array.
+- Unexpected server/database error: HTTP 500.
+
+GET /api/orders/:id
+- Purpose: retrieve one order with its customer and item details.
+- Request body: none.
+- Success: HTTP 200 with the order in data.
+- Malformed MongoDB ObjectId: HTTP 400.
+- Valid ObjectId with no matching order: HTTP 404.
+- Unexpected server/database error: HTTP 500.
+
+Example response envelope:
+{
+  "success": true,
+  "data": {
+    "_id": "MongoDB-generated-order-id",
+    "customerName": "Customer Name",
+    "items": [],
+    "totalAmount": 240,
+    "status": "Placed"
+  }
+}
+
+No update-order, delete-order, authentication, payment, or delivery-tracking
+API is implemented.
+
+8. FRONTEND PAGES AND REACT CONCEPTS
+------------------------------------
+
+Application entry:
+  frontend/src/main.jsx
+- createRoot() mounts the React app.
+- StrictMode is enabled during development.
+- BrowserRouter provides URL routing.
+- CartProvider makes shared cart state available throughout the app.
+- Global styles are loaded once.
+
+App shell and routes:
+  frontend/src/App.jsx
+- Navbar and footer are shared around all route pages.
+- React Router maps URLs to page components.
+- Unknown URLs redirect to /.
+
+Routes:
+
+1. / and /menu - Menu page
+   Components: Menu, FoodCard, Navbar.
+   React concepts: useState for loading, API error, search and selected category;
+   useEffect for fetching; useMemo for derived categories and filtered foods.
+   API: GET /api/foods.
+   Behavior: displays only available foods, dynamically builds category
+   controls, searches names case-insensitively, and combines search with the
+   selected category. Shows loading, API error, empty-menu, and no-match
+   messages. FoodCard uses a local fallback image if a remote image fails.
+
+2. /cart - Shopping cart
+   Component: Cart.
+   React concepts: useCart() reads global Context state and operations.
+   API: none; the cart is not posted until Checkout.
+   Behavior: shows image, name, category, unit price, quantity, line subtotal,
+   total item count, and total price. Supports increase/decrease, remove,
+   clear, and navigation to menu or checkout.
+
+3. /checkout - Checkout form
+   Component: Checkout.
+   React concepts: controlled form inputs use local useState; useCart() reads
+   cart values; useNavigate() transitions after a successful API response.
+   API: POST /api/orders.
+   Behavior: validates name, email, phone, address, and non-empty cart; shows
+   loading and error feedback. Sends customer details plus foodId/quantity for
+   each cart item. The server independently prices the order. The cart is
+   cleared only after a successful response with a generated order ID.
+
+4. /order-success - Order confirmation
+   Component: OrderSuccess.
+   Data source: order returned by Checkout via React Router navigation state;
+   the order ID is also in the URL query string for refresh/deep-link fallback.
+   Behavior: displays confirmation and order ID, includes a link to
+   /orders/:id, and a link back to the menu.
+
+5. /orders - Order history
+   Component: Orders.
+   API: GET /api/orders.
+   React concepts: useEffect fetches on page load; local state represents
+   orders, loading and errors; a refresh action re-fetches the list.
+   Behavior: displays order ID, customer name, date, total, quantity count,
+   status, and a View Details link. Shows loading/error/empty states.
+
+6. /orders/:id - Order details
+   Component: OrderDetails.
+   API: GET /api/orders/:id.
+   React concepts: useParams reads the route ID; useEffect fetches the order;
+   local request state represents loading/success/error.
+   Behavior: displays customer details, order ID/date/status, item names,
+   unit prices, quantities, subtotals, and total. Backend 400 and 404 responses
+   are shown as a friendly unavailable-order state.
+
+Shared components:
+
+Navbar:
+- Uses NavLink for client-side navigation.
+- Uses useCart() to show the live cart quantity.
+- Appears on every route.
+
+FoodCard:
+- Receives a real Food document from Menu through props.
+- Displays food information and a fallback image.
+- Calls addToCart() from Context and shows brief success feedback.
+
+9. REACT CONTEXT AND CART PERSISTENCE
+-------------------------------------
+
+CartContext.jsx defines CartProvider and the global cart state.
+cartContext.js defines CartContext and the useCart() helper hook.
+
+Cart operations:
+- addToCart(food): adds an item with quantity 1 or increments its existing
+  quantity; MongoDB _id is the unique key.
+- removeFromCart(foodId): removes the whole line item.
+- increaseQuantity(foodId): increments quantity.
+- decreaseQuantity(foodId): decrements quantity and removes an item at zero.
+- clearCart(): empties the cart.
+
+The Context uses useState for the source-of-truth item list. totalItems and
+totalPrice are derived with useMemo rather than maintained as independent
+state. useEffect synchronizes cartItems to localStorage. Initial state is
+restored from localStorage and malformed entries are filtered/handled safely.
+
+Context avoids passing cart state through every component as props (prop
+drilling). Navbar, FoodCard, Cart, and Checkout can access the shared state via
+useCart().
+
+10. IMPORTANT MERN AND WEB DEVELOPMENT CONCEPTS
+-----------------------------------------------
+
+MongoDB:
+- NoSQL document database.
+- Food and Order records are JSON-like BSON documents.
+- Orders contain embedded item snapshots and ObjectId references to foods.
+
+Mongoose:
+- Object Data Modeling (ODM) layer for MongoDB.
+- Schemas define types, required values, defaults, minimums, and validators.
+- Model methods such as find(), findById(), create(), and findByIdAndDelete()
+  perform database operations.
+- ObjectId checks reject malformed route IDs before querying.
+
+Node.js:
+- Server-side JavaScript runtime.
+- Runs the Express process and asynchronous database/API logic.
+- Async/await keeps database operations non-blocking.
+
+Express:
+- Web framework for HTTP server, middleware, routers and controllers.
+- express.json() parses JSON request bodies.
+- cors() allows the Vite frontend to call the backend from a different origin.
+
+React:
+- Component-based UI; shared Navbar/FoodCard and separate page components.
+- Props pass a food record into FoodCard.
+- Hooks manage local and shared state and synchronize API requests.
+- Conditional rendering handles loading, error, empty, and success states.
+
+HTTP and REST:
+- GET reads resources; POST creates; DELETE removes.
+- Route IDs identify one resource.
+- JSON is used for request and response bodies.
+- 200 means successful read/delete; 201 means created; 400 means invalid
+  input; 404 means a valid resource was not found; 500 means an unexpected
+  server-side failure.
+
+Security and scope:
+- No authentication or user accounts are present.
+- Order history is not filtered by customer because there is no login/user
+  identity feature. Anyone with access to the API can request the current
+  order list/details; production deployment would need authorization and
+  access controls before exposing customer information.
+- No payment gateway or delivery tracking is included.
+- MongoDB credentials belong only in the backend .env file and must not be
+  committed or shown in the presentation.
+
+11. RUNNING THE PROJECT
+-----------------------
+
+Backend:
+1. Set MONGO_URI in backend/.env with the MongoDB Atlas connection string.
+2. Optionally set PORT; it defaults to 5000.
+3. In a terminal, change to the backend folder.
+4. Run: npm install (only if dependencies are not installed).
+5. Run: npm run dev
+6. Check: http://localhost:5000/
+
+Frontend:
+1. In a second terminal, change to the frontend folder.
+2. Run: npm install (only if dependencies are not installed).
+3. Run: npm run dev
+4. Open the Vite URL shown in the terminal (usually http://localhost:5173).
+
+The frontend API base URL defaults to http://localhost:5000/api. It can be
+overridden with the Vite environment variable VITE_API_URL.
+
+Useful scripts:
+- Backend: npm run dev, npm start, npm test.
+- Frontend: npm run dev, npm run build, npm run lint, npm run preview.
+
+12. PRESENTATION SUMMARY
+------------------------
+
+"This is a MERN food ordering application. React provides the menu, cart,
+checkout, and order history pages. React Router handles page navigation, and
+Context API shares the cart across components while localStorage keeps it
+after a refresh. The React frontend sends JSON requests to an Express REST API
+running on Node.js. Express routes direct requests to controllers, and
+Mongoose models validate and read/write MongoDB Atlas documents. The database
+has two application collections: foods for menu records and orders for
+customer orders. During checkout, the backend looks up current food prices
+and calculates the final total, so it does not trust a price supplied by the
+browser."
+
+Suggested demonstration:
+1. Open the menu and show real foods loaded from GET /api/foods.
+2. Search or filter by category.
+3. Add a food and show the Navbar cart count update.
+4. Open the cart and adjust a quantity.
+5. Complete checkout with valid customer details to demonstrate POST
+   /api/orders and the confirmation link.
+6. Open Order History and select View Details.
+
+For a live demonstration, use genuine test/customer details and actual food
+IDs from GET /api/foods. A successful checkout writes a real order document
+to MongoDB.

@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 420" role="img" aria-labelledby="title">
+  <title id="title">Food image placeholder</title>
+  <rect width="640" height="420" fill="#f5eee4"/>
+  <circle cx="320" cy="210" r="132" fill="#f8dfc7"/>
+  <circle cx="320" cy="210" r="91" fill="#fffdf9"/>
+  <circle cx="320" cy="210" r="72" fill="#e9b783"/>
+  <path d="M266 207c22-28 43-34 61-19 18-21 42-11 48 10 18 2 28 18 23 35-6 19-33 34-77 34-40 0-68-15-69-35-1-12 5-21 14-25z" fill="#719464"/>
+  <circle cx="291" cy="204" r="10" fill="#cb4e2f"/>
+  <circle cx="346" cy="190" r="11" fill="#cb4e2f"/>
+  <circle cx="357" cy="228" r="9" fill="#cb4e2f"/>
+  <path d="M292 234c17-14 40-16 60-4" fill="none" stroke="#f3d16a" stroke-linecap="round" stroke-width="9"/>
+  <path d="M241 303h158" fill="none" stroke="#e9b783" stroke-linecap="round" stroke-width="7"/>
+</svg>
